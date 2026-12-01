@@ -2,13 +2,7 @@ $fn=6;
 
 use <../utils.scad>
 
-// Params than need calibrating
 power_top = 2.5;
-pcb_cavity_y = 7.5;
-pcb_cavity_y_offset = 0.3;
-usb_f_thick = 2.8;
-usb_f_w = 12.2;
-pcb_usb_y_offset = 0.2 + usb_f_thick/2;
 
 r1 = 5.98;
 r2 = 9;
@@ -21,6 +15,13 @@ big_r2_p = big_r2 * sqrt(3) / 2;
 
 pcb_length = 21.5;
 pcb_width = 21;
+pcb_cavity_y = 7.5;
+pcb_cavity_y_offset = 0.3;
+
+usb_f_thick = 2.8;
+usb_f_w = 12.2;
+pcb_usb_y_offset = 0.2 + usb_f_thick/2;
+usb_lip = (pcb_cavity_y_offset + pcb_cavity_y/2) - (pcb_usb_y_offset + usb_f_thick/2);
 
 battery_r = 27.4/2;
 battery_power_z_offset = 16.1;
@@ -33,11 +34,9 @@ battery_sleeve_h = 73.5;
 battery_sleeve_r = battery_r + 1.6;
 
 
-
 box_w = power_connection_r * 2 + 1;
 box_thick = 36;
 box_h = pcb_length + 0.3;
-box_wall = 2;
 chamf = 2;
 
 power_r = (box_thick/2 - chamf) * 2 / sqrt(3);
@@ -116,9 +115,15 @@ difference() {
     cylinder(h=battery_sleeve_h+1, r=battery_r, $fn=64);
         
     // PCB cavity
-    translate([0, pcb_cavity_y_offset, power_connection_h + power_top + box_h/2+1])
-    cube([pcb_width + 0.3, pcb_cavity_y, pcb_length+2], center=true);
-    
+    difference() {
+        translate([0, pcb_cavity_y_offset, power_connection_h + power_top + box_h/2+.1])
+        cube([pcb_width + 0.3, pcb_cavity_y, box_h+.2], center=true);
+        // Slope to aid in usb female bit to slide into the hole more easily
+        translate([-pcb_width/2 - 1, pcb_usb_y_offset + usb_f_thick/2, power_connection_h + power_top])
+        rotate([-15,0,0])
+        cube([pcb_width + 2, usb_lip, pcb_length]);
+    }
+    // Slope to avoid pcb corners from getting snagged
     intersection() {
         translate([0,0,pipe_z-6])
         cylinder(h = 6.01, r1=big_r1 - 0.7, r2=big_r1, $fn=64);
@@ -130,7 +135,10 @@ difference() {
     // USB hole
     translate([0, pcb_usb_y_offset, power_connection_h-1])
     cube([usb_f_w, usb_f_thick, 10], center=true);
-    
+    // Second slope to aid in usb female bit to slide into the hole more easily
+    translate([0, pcb_usb_y_offset - usb_f_thick/2+1, power_connection_h+0.2])
+    rotate([15,0,0])
+    cube([usb_f_w, 2, 10], center=true);
     
     // Pipe
     translate([0,0,pipe_z])
