@@ -122,6 +122,7 @@ void stripShow() {
 }
 
 #include "motion.h"
+#include "rf433.h"
 #include "patterns.h"
 
 Prefs defaultPrefs = {
@@ -186,6 +187,25 @@ bool fadePinExtraLongFired = false;
 const unsigned long LONG_PRESS_TIME = 700;
 const unsigned long EXTRA_LONG_PRESS_TIME = 4000;
 bool virtualButtonState = false;  // true = pressed; set by buttonStart/buttonEnd messages
+
+// --- 433 MHz remote ---
+int rf433PinConfig = 0;
+int learnButtonPin = -1;  // -1 = disabled, since GPIO 0 (BOOT) is a valid learn pin
+int statusLedPin = 0;
+int vbusSensePin = 0;
+uint32_t rfCodes[16];
+int rfCodeCount = 0;
+uint32_t rfLastCode = 0;
+bool rfButtonState = false;  // true while a learned key is held
+unsigned long rfButtonLastSeen = 0;
+bool rfSuppressed = false;  // ignores the key just learned until it is released
+bool rfLearning = false;
+unsigned long rfLearnStart = 0;
+bool learnPinLastState = false;
+unsigned long learnPinPressStart = 0;
+bool learnPinClearFired = false;
+unsigned long statusLedSolidUntil = 0;
+unsigned long statusLedFastBlinkUntil = 0;
 
 // --- WebSocket ---
 WebSocketsClient wsClient;
@@ -971,11 +991,16 @@ void sendInfoDump() {
   // Strip sensitive/hardware fields
   configDoc.remove("ORB_KEY");
   configDoc.remove("BUTTON_PIN");
+  configDoc.remove("RF433_PIN");
+  configDoc.remove("LEARN_BUTTON_PIN");
+  configDoc.remove("STATUS_LED_PIN");
+  configDoc.remove("VBUS_SENSE_PIN");
 
   // Tack on fields not stored in config.json
   configDoc["ARDUINO"] = true;
   configDoc["FIRMWARE_VERSION"] = FIRMWARE_VERSION;
   configDoc["RESET_REASON"] = resetReasonName(esp_reset_reason());
+  if (vbusSensePin) configDoc["VBUS_MV"] = analogReadMilliVolts(vbusSensePin) * 115 / 15;
   if (powerCalibrationActive || powerCalibrationResult.length() > 0) {
     JsonObject cal = configDoc["POWER_CALIBRATION"].to<JsonObject>();
     cal["active"] = powerCalibrationActive;
@@ -1415,6 +1440,19 @@ void handleAdminCommand(JsonDocument& msg) {
     sendResponse(messageID, "No log on Arduino");
   } else if (type == "geterror") {
     sendResponse(messageID, "No error log on Arduino");
+  } else if (type == "run" && cmd["command"] == "rf433") {
+    JsonDocument doc;
+    doc["pin"] = rf433PinConfig;
+    doc["learning"] = rfLearning;
+    doc["last"] = rfLastCode;
+    JsonArray codes = doc["codes"].to<JsonArray>();
+    for (int i = 0; i < rfCodeCount; i++) codes.add(rfCodes[i]);
+    String out;
+    serializeJson(doc, out);
+    sendResponse(messageID, out);
+  } else if (type == "run" && cmd["command"] == "rf433 clear") {
+    clearRfCodes();
+    sendResponse(messageID, "OK");
   } else if (type == "run" && cmd["command"] == "motion") {
     JsonDocument doc;
     doc["available"] = motionAvailable;
@@ -1640,7 +1678,7 @@ void performPinAction(const String& action) {
 // Long fires while held past LONG_PRESS_TIME. Extra-long fires while held past EXTRA_LONG_PRESS_TIME.
 void checkFadePin() {
   // true = pressed. OR logic: pressed if hardware OR virtual is pressed.
-  bool state = virtualButtonState;
+  bool state = virtualButtonState || rfButtonState;
   if (buttonPin) state = state || !digitalRead(buttonPin);  // INPUT_PULLUP: LOW = pressed
   unsigned long now = millis();
 
@@ -1667,6 +1705,111 @@ void checkFadePin() {
   }
 
   fadePinLastState = state;
+}
+
+void loadRfCodes() {
+  rfCodeCount = 0;
+  JsonDocument doc;
+  if (deserializeJson(doc, readFile("/rf433.json")) != DeserializationError::Ok) return;
+  for (JsonVariant v : doc.as<JsonArray>()) {
+    if (rfCodeCount < 16) {
+      rfCodes[rfCodeCount] = v.as<uint32_t>();
+      rfCodeCount++;
+    }
+  }
+}
+
+void saveRfCodes() {
+  JsonDocument doc;
+  JsonArray arr = doc.to<JsonArray>();
+  for (int i = 0; i < rfCodeCount; i++) arr.add(rfCodes[i]);
+  String out;
+  serializeJson(doc, out);
+  writeFile("/rf433.json", out);
+}
+
+bool isRfCodeLearned(uint32_t code) {
+  for (int i = 0; i < rfCodeCount; i++) {
+    if (rfCodes[i] == code) return true;
+  }
+  return false;
+}
+
+void learnRfCode(uint32_t code) {
+  if (!isRfCodeLearned(code)) {
+    if (rfCodeCount == 16) {
+      memmove(rfCodes, rfCodes + 1, 15 * sizeof(uint32_t));
+      rfCodeCount--;
+    }
+    rfCodes[rfCodeCount] = code;
+    rfCodeCount++;
+    saveRfCodes();
+  }
+  Serial.println("433 MHz code learned: " + String(code));
+}
+
+void clearRfCodes() {
+  rfCodeCount = 0;
+  removeFile("/rf433.json");
+  Serial.println("433 MHz codes cleared");
+}
+
+// Short press arms learning for 10 s (press again to cancel); a 5 s hold clears all codes.
+void checkLearnPin(unsigned long now) {
+  if (learnButtonPin < 0) return;
+  bool state = !digitalRead(learnButtonPin);
+  if (!learnPinLastState && state) {
+    learnPinPressStart = now;
+    learnPinClearFired = false;
+  } else if (learnPinLastState && !state) {
+    if (!learnPinClearFired) {
+      rfLearning = !rfLearning;
+      rfLearnStart = now;
+    }
+  } else if (state && !learnPinClearFired && now - learnPinPressStart >= 5000) {
+    learnPinClearFired = true;
+    rfLearning = false;
+    clearRfCodes();
+    statusLedFastBlinkUntil = now + 1000;
+  }
+  learnPinLastState = state;
+}
+
+void updateStatusLed(unsigned long now) {
+  if (!statusLedPin) return;
+  bool on = false;
+  if (now < statusLedSolidUntil) on = true;
+  else if (now < statusLedFastBlinkUntil) on = (now / 100) % 2;
+  else if (rfLearning) on = (now / 500) % 2;
+  digitalWrite(statusLedPin, on);
+}
+
+void checkRf433() {
+  unsigned long now = millis();
+  checkLearnPin(now);
+  uint32_t code;
+  if (rf433TakeCode(&code)) {
+    rfLastCode = code;
+    if (rfLearning) {
+      learnRfCode(code);
+      rfLearning = false;
+      rfSuppressed = true;
+      rfButtonLastSeen = now;
+      statusLedSolidUntil = now + 1000;
+    } else if (isRfCodeLearned(code)) {
+      if (!rfSuppressed && !rfButtonState) {
+        rfButtonState = true;
+        statusLedSolidUntil = now + 50;
+      }
+      rfButtonLastSeen = now;
+    }
+  }
+  if (now - rfButtonLastSeen > 250) {
+    rfButtonState = false;
+    rfSuppressed = false;
+  }
+  if (rfLearning && now - rfLearnStart > 10000) rfLearning = false;
+  updateStatusLed(now);
 }
 
 // ===================== TIMING =====================
@@ -2233,6 +2376,10 @@ void setup() {
     motionDetection = doc["MOTION_DETECTION"] | false;
     bumpAction = doc["BUMP_ACTION"] | "CYCLE";
     motionAxes = doc["MOTION_AXES"] | "x,y,z";
+    rf433PinConfig = doc["RF433_PIN"] | 0;
+    learnButtonPin = doc["LEARN_BUTTON_PIN"] | -1;
+    statusLedPin = doc["STATUS_LED_PIN"] | 0;
+    vbusSensePin = doc["VBUS_SENSE_PIN"] | 0;
     fullBrightnessOnPowerOn = doc["FULL_BRIGHTNESS_ON_POWER_ON"] | true;
     // Default to "skip" if the piece has a hardware button (user can launch
     // AP via long-press); otherwise default to "don't skip" so the AP comes
@@ -2293,6 +2440,19 @@ void setup() {
 
   if (motionDetection) {
     motionBegin(MOTION_SDA, MOTION_SCL, MOTION_INT, motionAxes.c_str());
+  }
+
+  if (rf433PinConfig) {
+    loadRfCodes();
+    rf433Begin(rf433PinConfig);
+  }
+  if (learnButtonPin >= 0) {
+    pinMode(learnButtonPin, INPUT_PULLUP);
+    learnPinLastState = !digitalRead(learnButtonPin);
+  }
+  if (statusLedPin) {
+    pinMode(statusLedPin, OUTPUT);
+    digitalWrite(statusLedPin, LOW);
   }
 
   // Load geometry from cache so render loop can start immediately.
@@ -2534,6 +2694,7 @@ void loop() {
   // ACCESS_POINT defers to networkTask via apTriggerRequested because the
   // captive portal blocks until WiFi connects, which would freeze rendering
   // (including the AP rings) if it ran on the loop task.
+  checkRf433();
   checkFadePin();
   if (motionTakeBump()) performPinAction(bumpAction);
 

@@ -1,0 +1,11 @@
+(footprint "PowerPads_1x02"
+	(version 20241229)
+	(generator "pcbnew")
+	(layer "F.Cu")
+	(property "Reference" "REF**" (at 0 -3 0) (layer "F.SilkS") (hide yes) (effects (font (size 0.6 0.6) (thickness 0.1))))
+	(property "Value" "PowerPads_1x02" (at 0 3 0) (layer "F.Fab") (hide yes) (effects (font (size 0.6 0.6) (thickness 0.1))))
+	(attr smd)
+	(pad "1" smd roundrect (at 0 -6) (size 2.5 1.1) (layers "F.Cu" "F.Mask") (roundrect_rratio 0.15) (zone_connect 2))
+	(pad "2" smd roundrect (at 0 6) (size 2.5 1.1) (layers "F.Cu" "F.Mask") (roundrect_rratio 0.15) (zone_connect 2))
+	(fp_rect (start -1.5 -6.7) (end 1.5 6.7) (stroke (width 0.05) (type default)) (fill no) (layer "F.CrtYd"))
+)

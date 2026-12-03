@@ -111,7 +111,7 @@ module.exports = () => {
             normal: [0,0,1],
           }],
           components: [
-            printInfo.prints[connectorIndex],
+            printInfo.prints[connectorIndex].components[0],
             {
               position: [0, 0, 0-h],
               code: `
