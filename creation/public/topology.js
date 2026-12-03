@@ -1181,7 +1181,7 @@ function zeroFoldAllEdges({ linearStartingVertex, edgesToNotFold=[], edgeOffsets
     for (let i = 2; i < vertex.edges.length; i++) {
       let n2 = vertex.edges[0].toVector(vertex).cross(vertex.edges[i].toVector(vertex)).normalize()
       if (!n2.equals(ZERO) && !normal.plusMinusEquals(n2)) {
-        console.error("vertex edges not coplanar", normal, n2)
+        console.error("vertex edges not coplanar", vertex, normal, n2)
       }
     }
     vertex.addPlain(new Plain(v, normal))
