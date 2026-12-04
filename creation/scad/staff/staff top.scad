@@ -1,4 +1,6 @@
-$fn=6;
+$fn=64;
+
+connector_distance = 81.63010851410841;
 
 r1 = 5.98;
 r2 = 9;
@@ -22,13 +24,11 @@ for (i = [0:2]) {
     rotate([0,0, 120*i])
     union() {
         rotate([a1, 0, 0])
-        translate([0,0,-81.63010851410841])
+        translate([0,0,-connector_distance])
         translate([0,0,-l1])
         difference() {
-            cylinder(h=l1, r=r2);
-            
-//            cylinder(h=l1 + 1, r=r1, $fn=64);
-              
+            cylinder(h=l1, r=r2, $fn=6);
+                          
             translate([0, r2_p, 0])
             rotate([a2/2, 0, 0]) 
             translate([0, 0, -50])
@@ -36,17 +36,15 @@ for (i = [0:2]) {
         }
         
         rotate([a1, 0, 0])
-        translate([0,0,-81.63010851410841])
+        translate([0,0,-connector_distance])
         translate([0, r2_p, -l1])
         rotate([a2/2, 0, 0]) 
         difference() {
             rotate([a2/2, 0, 0])    
             translate([0, -r2_p, -l2])
             difference() {
-                cylinder(h=l2, r=r2);
-            
- //               cylinder(h=l2, r=r1, $fn=64);
-                
+                cylinder(h=l2, r=r2, $fn=6);
+                            
                 translate([0, r2_p, 0])
                 rotate([a3/2, 0, 0]) 
                 translate([0, 0, -50])
@@ -58,7 +56,7 @@ for (i = [0:2]) {
         }
         
         rotate([a1, 0, 0])
-        translate([0,0,-81.63010851410841])
+        translate([0,0,-connector_distance])
         translate([0, r2_p, -l1])
         rotate([a2, 0, 0])
         translate([0, 0, -l2])
@@ -66,11 +64,7 @@ for (i = [0:2]) {
         difference() {
             rotate([a3/2, 0, 0])    
             translate([0, -r2_p, -l3])
-            cylinder(h=l3, r=r2);
-            
-  //          rotate([a3/2, 0, 0])    
-  //          translate([0, -r2_p, -l3-1])
-  //          cylinder(h=l3+1, r=r1, $fn=64);
+            cylinder(h=l3, r=r2, $fn=6);
             
             translate([-50, -50, 0])
             cube([100, 100, 100]);
@@ -101,20 +95,19 @@ for (i = [0:2]) {
     }
 } // End for loop
 translate([0,0,-133])
-//rotate([0,0,30])
 union(){
     translate([0,0,-15])
-    cylinder(h = 12, r1=big_r2, r2=r2);
+    cylinder(h = 12, r1=big_r2, r2=r2, $fn=6);
     translate([0,0,-65])
-    cylinder(h = 50, r=big_r2);
+    cylinder(h = 50, r=big_r2, $fn=6);
 }
 } // End union
 translate([0,0,-102])
 cylinder(h = 10, r=big_r1);
 translate([0,0,-148])
-cylinder(h = 12, r1=big_r1, r2=r2*0.5, $fn=64);
+cylinder(h = 12, r1=big_r1, r2=r2*0.5);
 translate([0,0,-199])
-cylinder(h = 51.01, r=big_r1, $fn=64);
+cylinder(h = 51.01, r=big_r1);
 
 //translate([0,0, -150])
 //cube([200, 200, 100], center=true);
@@ -125,10 +118,10 @@ for (i = [0:2]) {
     rotate([0,0, 120*i])
     union() {
         rotate([a1, 0, 0])
-        translate([0,0,-81.63010851410841])
+        translate([0,0,-connector_distance])
         translate([0,0,-l1])
         difference() {            
-            cylinder(h=l1 + 1, r=r1, $fn=64);
+            cylinder(h=l1 + 1, r=r1);
               
             translate([0, r2_p, 0])
             rotate([a2/2, 0, 0]) 
@@ -138,14 +131,14 @@ for (i = [0:2]) {
         
         l = i == 0 ? l2 : 14;
         rotate([a1, 0, 0])
-        translate([0,0,-81.63010851410841])
+        translate([0,0,-connector_distance])
         translate([0, r2_p, -l1])
         rotate([a2/2, 0, 0]) 
         difference() {      
             rotate([a2/2, 0, 0])    
             translate([0, -r2_p, -l])
             difference() {
-                cylinder(h=l, r=r1, $fn=64);
+                cylinder(h=l, r=r1);
                 
                 translate([0, r2_p, 0])
                 rotate([a3/2, 0, 0]) 
@@ -159,7 +152,7 @@ for (i = [0:2]) {
         
         if (i == 0) {
         rotate([a1, 0, 0])
-        translate([0,0,-81.63010851410841])
+        translate([0,0,-connector_distance])
         translate([0, r2_p, -l1])
         rotate([a2, 0, 0])
         translate([0, 0, -l2])
@@ -167,7 +160,7 @@ for (i = [0:2]) {
         difference() {
             rotate([a3/2, 0, 0])    
             translate([0, -r2_p, -l3-1])
-            cylinder(h=l3+1, r=r1, $fn=64);
+            cylinder(h=l3+1, r=r1);
             
             translate([-50, -50, 0])
             cube([100, 100, 100]);

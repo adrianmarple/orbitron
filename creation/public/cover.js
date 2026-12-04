@@ -637,6 +637,8 @@ async function createCover(plain) {
   }
   print.svg = svg
   print.bounds = bounds
+  Object.defineProperty(print, "plain", { value: plain })
+  Object.defineProperty(print, "toLocal", { value: p => p.scale(PIXEL_DISTANCE).applyMatrix(R) })
 
   print.worldPlacementOperations = [
     {

@@ -47,6 +47,7 @@ new Vue({
       backupFileContents: "",
 
       commandResponses: " ",
+      lastCommandError: "",
       command: "",
       commandHistory: [],
       historyIndex: -1,
@@ -248,7 +249,7 @@ new Vue({
       if (!confirm("Unlock orb? This resets the Pi password, removes ORB_KEY, and clears WiFi credentials.")) return
       let command = 'sudo bash -c "echo pi:lumatron | chpasswd"'
       let response = await this.sendCommand({ type: "run", command })
-      this.commandResponses += "% " + command + "\n" + (response.trim() || "(success)") + "\n"
+      this.commandResponses += "% " + command + "\n" + (response.trim() || this.lastCommandError || "(success)") + "\n"
       this.commandResponses += "Removing ORB_KEY from config.js\n"
       this.config = removeLineInConfig(this.config, "ORB_KEY")
       if (!await this.saveConfig(true)) return
@@ -455,7 +456,7 @@ new Vue({
         let cmd = this.command.replace(/\n/g, "")
         this.commandHistory.unshift(cmd)
         let response = await this.sendCommand({ type: "run", command: cmd })
-        this.commandResponses += "% " + cmd + "\n" + (response.trim() || "(success)") + "\n"
+        this.commandResponses += "% " + cmd + "\n" + (response.trim() || this.lastCommandError || "(success)") + "\n"
         this.command = ""
         this.historyIndex = -1
       }
@@ -580,14 +581,19 @@ new Vue({
       let message = encodeURIComponent(command)
       let pathPrefix = isServerCommand ? "" : encodeURIComponent(orbID) + "/"
       let url = `${this.serverUrl}/${pathPrefix}admin?message=${message}&hash=${hash}`
+      this.lastCommandError = ""
       try {
         const controller = new AbortController()
         setTimeout(() => controller.abort(), 6000)
         let response = await fetch(url, { signal: controller.signal })
         // e.g. 404 "ORB DISCONNECTED", which must not pass for an answer when probing keys
-        if (!response.ok) return ""
+        if (!response.ok) {
+          this.lastCommandError = `(failed: ${response.status} ${(await response.text()) || response.statusText})`
+          return ""
+        }
         return await response.text()
-      } catch(_) {
+      } catch(e) {
+        this.lastCommandError = e.name == "AbortError" ? "(failed: request timed out after 6s)" : `(failed: ${e.message})`
         return ""
       }
     },

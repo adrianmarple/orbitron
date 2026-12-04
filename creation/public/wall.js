@@ -480,7 +480,7 @@ function wallPrint(wall, isLeft, printInfo) {
     if (wall.isFoldWall && epsilonEquals(wall.dihedralAngle, 0) && runsStraightThrough) {
       maxOffset += PIXEL_DISTANCE
     } else if (wall.isFoldWall && epsilonEquals(wall.aoiComplement, 0)) { // most fold walls
-      maxOffset = edgeLength
+      maxOffset = edgeLength - LED_SUPPORT_WIDTH/2
     } else {
       maxOffset = Math.min(maxOffset, v0.sub(v1).length()*PIXEL_DISTANCE - 0.1)
     }

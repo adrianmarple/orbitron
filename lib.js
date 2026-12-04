@@ -38,7 +38,7 @@ process.on('uncaughtException', function(err, origin) {
 })
 
 
-function execute(command){
+function execute(command, reportExitCode){
   let isRoot
   try {
     isRoot = execSync("whoami").toString().toLowerCase().indexOf("root") >= 0
@@ -51,7 +51,11 @@ function execute(command){
       if(error){
         console.error("execute Error:", error, stdout, stderr)
       }
-      resolve(stdout.toString() + " " + stderr.toString())
+      let output = stdout.toString() + " " + stderr.toString()
+      if (error && reportExitCode) {
+        output += `\n(failed: ${error.signal ? "killed by " + error.signal : "exit code " + error.code})`
+      }
+      resolve(output)
     })
   })
 }

@@ -106,6 +106,12 @@ for (let method of methodsToValuize) {
     return THREE.Vector3.prototype[method].apply(this.clone(), args)
   }
 }
+Vector.prototype.normalize = function() {
+  if (this.equals(ZERO)) {
+    return ZERO
+  }
+  return THREE.Vector3.prototype.normalize.apply(this.clone())
+}
 
 
 class Vector4 extends THREE.Vector4 {

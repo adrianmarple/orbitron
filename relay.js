@@ -583,11 +583,16 @@ addListener('GET', async ({response, orbID, filePath, queryParams}) => {
     setTimeout(() => {
       if (awaitingMessages[queryParams.hash]) {
         delete awaitingMessages[queryParams.hash]
-        resolve("")
+        resolve(null)
       }
     }, 5000)
   })
   noCorsHeader(response, 'text/json')
+  if (reply === null) {
+    response.writeHead(504)
+    response.end("NO RESPONSE FROM ORB")
+    return true
+  }
   response.end(reply)
   return true
 })

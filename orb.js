@@ -220,7 +220,7 @@ function connectOrbToRelay(){
           python_process.stdin.write(JSON.stringify(command.content) + "\n", "utf8")
         }
         if (command.type == "run") {
-          returnData = await execute(command.command)
+          returnData = await execute(command.command, true)
         }
         if (command.type == "restart") {
           restartOrbitron()
