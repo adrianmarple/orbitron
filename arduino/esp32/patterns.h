@@ -49,6 +49,8 @@ struct Prefs {
   int rippleWidth;          // 0-100, default 9
   float patternBiasX, patternBiasY, patternBiasZ;  // default (0, 1, 0)
   float sinWaveCycles;      // default 4.0
+  int sinRadial;            // bool, default 0
+  int sinRadialReverse;     // bool, default 0
 };
 
 // Pattern state — fixed-size, not geometry-dependent
@@ -94,6 +96,8 @@ int sinMin = 25;
 int rippleWidth = 9;
 float patternBiasX = 0.0f, patternBiasY = 1.0f, patternBiasZ = 0.0f;
 float sinWaveCycles = 4.0f;
+int sinRadial = 0;
+int sinRadialReverse = 0;
 float alpha = 0.3f;
 float brightness_factor = 1.0f;
 
@@ -198,6 +202,8 @@ void applyPrefs(Prefs& p) {
   rippleWidth = p.rippleWidth;
   patternBiasX = p.patternBiasX; patternBiasY = p.patternBiasY; patternBiasZ = p.patternBiasZ;
   sinWaveCycles = p.sinWaveCycles;
+  sinRadial = p.sinRadial;
+  sinRadialReverse = p.sinRadialReverse;
   float frame_delta = (1.0f / p.idleFrameRate) * expf(2.7f - p.idleBlend / 17.0f);
   alpha = 1.0f - expf(-10.0f * frame_delta);
   brightness_factor = (p.brightness / 100.0f) * (p.brightness / 100.0f);
@@ -389,6 +395,10 @@ void runSin() {
   for (int i = 0; i < RAW_SIZE; i++) {
     int u = raw_to_unique[i];
     float dot = sinDirX*coords[u][0]+sinDirY*coords[u][1]+sinDirZ*coords[u][2];
+    if (sinRadial) {
+      dot = sqrtf(coords[u][0]*coords[u][0]+coords[u][1]*coords[u][1]+coords[u][2]*coords[u][2]);
+      if (sinRadialReverse) dot = -dot;
+    }
     float target_v = (sinf(-dot*period+phase)+1.0f+min_val)/denom;
     if (target_v<0.0f) target_v=0.0f; if (target_v>1.0f) target_v=1.0f;
     colorPixel(pixels[i], target_v, target_v*brightness_factor);

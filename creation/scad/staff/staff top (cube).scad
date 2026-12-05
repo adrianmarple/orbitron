@@ -1,24 +1,26 @@
-$fn=12;
+$fn=64;
 
-connector_distance = 3 * 16.6;
+connector_distance = 3 * 16.6 + 15/2 + 2 + 0.4;
+
 
 r1 = 5.98;
 r2 = 9;
 r2_p = r2 * sqrt(3) / 2;
 
-big_r1 = 22.4/2;
+big_r1 = 22.5/2;
 big_r2 = 15;
 big_r2_p = big_r2 * sqrt(3) / 2;
 
 l1 = 20;
-l2 = 45;
-l3 = 70;
+l2 = 40;
+l3 = 80;
 
 a1 = 0.9553166181245093 * 180/3.14159;
 a2 = -60;
 a3 = -40;
 
-y_offset = -130;
+y_offset = -138;
+
 
 difference() {
 union() {

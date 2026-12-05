@@ -132,7 +132,8 @@ Prefs defaultPrefs = {
   70.0f, 60.0f, 25.0f, 100,
   0.707f, 0.707f, 0.0f, 0, 8.0f,
   1.0f, 0.0f, 0.0f, 25, 9,
-  0.0f, 1.0f, 0.0f, 4.0f
+  0.0f, 1.0f, 0.0f, 4.0f,
+  0, 0
 };
 
 // --- Config ---
@@ -396,6 +397,8 @@ void buildPrefsJson(JsonObject doc, Prefs& p) {
   doc["rippleWidth"]        = p.rippleWidth;
   doc["sinMin"]             = p.sinMin;
   doc["sinWaveCycles"]      = p.sinWaveCycles;
+  doc["sinRadial"]          = (bool)p.sinRadial;
+  doc["sinRadialReverse"]   = (bool)p.sinRadialReverse;
 }
 
 String prefsToJson(Prefs& p) {
@@ -446,6 +449,8 @@ Prefs prefsFromJson(JsonVariantConst doc, Prefs& base) {
   if (!doc["sinMin"].isNull())             p.sinMin             = doc["sinMin"].as<int>();
   if (!doc["staticRotation"].isNull())     p.staticRotation     = doc["staticRotation"].as<bool>() ? 1 : 0;
   if (!doc["sinWaveCycles"].isNull())      p.sinWaveCycles      = doc["sinWaveCycles"].as<float>();
+  if (!doc["sinRadial"].isNull())          p.sinRadial          = doc["sinRadial"].as<bool>() ? 1 : 0;
+  if (!doc["sinRadialReverse"].isNull())   p.sinRadialReverse   = doc["sinRadialReverse"].as<bool>() ? 1 : 0;
   return p;
 }
 

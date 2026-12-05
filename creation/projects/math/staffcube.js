@@ -1,7 +1,8 @@
-// v1.0.1
+// v1.0.3
 module.exports = async () => {
   ZERO_FOLD_LENGTH_THRESHOLD = 2.9
   MAX_SLOT_SEGMENT_LENGTH = 25
+  CHANNEL_WIDTH = 13
 
   await addFromSVG("math/Staff wedge.svg")
   addVertex([4, -12, 0]).addLine([0,0,-4]).addLine([0,0,-4]).addLine([0,12,0])
@@ -26,12 +27,8 @@ module.exports = async () => {
   rotateZAll(-Math.PI*3/4)
   rotateXAll(Math.atan(1/Math.sqrt(2)))
 
-  console.log(verticies[1].ogCoords.angleTo(DOWN))
-  console.log(verticies[18].ogCoords.angleTo(DOWN))
-  console.log(verticies[31].ogCoords.angleTo(DOWN))
-
   printPostProcessingFunction = printInfo => {
-    let connectors = ["3b", "4b", "7t"]
+    let connectors = ["3b", "4b", "31b"]
     let indicies = []
     for (let print of printInfo.prints) {
       if (connectors.includes(print.suffix)) {
@@ -57,12 +54,13 @@ module.exports = async () => {
       }
       let local = print.toLocal(hub.ogCoords)
 
+      let operations = print.operations
       delete print.operations
       print.components[0].components[1].void = true // Remove extra channel
       printInfo.prints[index] = {
         type: "difference",
         suffix: print.suffix,
-        operations: print.operations,
+        operations,
         components: [
           {
             type: "union",

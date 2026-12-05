@@ -45,6 +45,20 @@ function potential(edge, previousEdge, angle) {
   return -angle
 }
 
+// Depth first: reaching a visited vertex on fresh strip doubles back, gluing waits until
+// a vertex has no unexplored edges, then continues back along the edge that first reached it
+function isTreeWalkStep(edge, previousEdge, currentVertex) {
+  if (!previousEdge || !edge.dual) return true
+  let traversed = path.map(i => edges[i])
+  if (!path.includes(previousEdge.dual.index) &&
+      traversed.slice(0, -1).some(e => e.verticies.includes(currentVertex))) {
+    return edge == previousEdge.dual
+  }
+  if (!path.includes(edge.dual.index)) return true
+  if (currentVertex.edges.some(e => !path.includes(e.index) && !path.includes(e.dual.index))) return false
+  return edge == traversed.find(e => e.verticies.includes(currentVertex)).dual
+}
+
 async function EulerianHelper(currentVertex) {
   noncovergenceGuard -= 1
   if (noncovergenceGuard < 0) {
@@ -77,6 +91,10 @@ async function EulerianHelper(currentVertex) {
 
   for (let edge of edgesCopy) {
     if (path.includes(edge.index)) continue
+    if (versionAtLeast("1.0.3", VERSION) &&
+        !isTreeWalkStep(edge, previousEdge, currentVertex)) {
+      continue
+    }
 
     path.push(edge.index);
     let remainingEdges = currentVertex.edges.filter(edge => !path.includes(edge.index))
@@ -320,6 +338,11 @@ function generatePixelInfo() {
 
   let RAW_SIZE = uniqueToDupe.length
   console.log("PIXEL COUNTS:", RAW_SIZE, SIZE)
+  let gluePath
+  if (edges.some(e => e.isDupe)) {
+    gluePath = generateGluePath(uniqueToDupe, dupeToUniques)
+    console.log("GLUE PATH:", gluePath)
+  }
 
   let name = fullProjectName.split("/")[1]
   let info = {
@@ -332,6 +355,7 @@ function generatePixelInfo() {
     coords: coords.map(c => c.toArray()),
     uniqueToDupe,
     dupeToUniques,
+    gluePath,
     neighbors,
     nextPixel,
     defaultPulseDirection: [0,1,0],
@@ -381,6 +405,49 @@ function generatePixelInfo() {
 
   window.pixelInfo = info // For rendering pixel numbers
   return info
+}
+
+// Events are numbered by how many pixels precede them on the strip
+function generateGluePath(uniqueToDupe, dupeToUniques) {
+  let events = []
+  let branches = []
+  let previousPartner = -1
+  let previousGlued = false
+  let direction = 0
+  for (let i = 0; i < uniqueToDupe.length; i++) {
+    let partner = dupeToUniques[uniqueToDupe[i]][0]
+    let glued = partner < i
+    if (previousGlued && !glued) {
+      events.push(i + "Y")
+      let branch = branches.last()
+      if (branch && previousPartner == branch.start) {
+        branch.start = i
+      } else {
+        branches.push({ partner: previousPartner, direction, start: i })
+      }
+    }
+    else if (!previousGlued && glued && partner >= i - 2) {
+      events.push(i + "|")
+      direction = 0
+    }
+    else if (glued && previousGlued && Math.abs(partner - previousPartner) == 1) {
+      direction = partner - previousPartner
+    }
+    else if (glued) {
+      events.push(i + "⟕")
+      let branch = branches.pop()
+      if (!branch) {
+        console.error(`Glue path: pixel ${i} joins pixel ${partner} without a prior branch`)
+      }
+      else if (partner != branch.partner && partner != branch.partner + branch.direction) {
+        console.error(`Glue path: pixel ${i} rejoins at pixel ${partner}, but the branch left from pixel ${branch.partner}`)
+      }
+      direction = 0
+    }
+    previousPartner = partner
+    previousGlued = glued
+  }
+  return events.join(" ")
 }
 
 function connectPixels(info, i, j) {

@@ -199,19 +199,19 @@ export default {
       }
     },
     async openProject(project) {
-      this.currentProject = project
-      this._lastProjectCode = undefined
       const name = project.name
       if (this.fullProjectName && this.fullProjectName != name) {
         this.setSetting("STARTING_PART_ID", 1)
         this.setSetting("ENDING_PART_ID", 0)
       }
+      this.currentProject = project
+      this._lastProjectCode = undefined
       window.fullProjectName = name
       localStorage.setItem("currentproject", JSON.stringify(project))
 
-      VERSION = project.version
-      reset()
       const projectCode = await (await fetch(`http://localhost:8000/projects/${name}.js`)).text()
+      VERSION = (projectCode.match(/\/\/.*v(\d+(\.\d+)+)/) || [])[1] || "1"
+      reset()
       const projectModule = { exports: {} }
       new Function('module', 'exports', projectCode)(projectModule, projectModule.exports)
       await projectModule.exports()

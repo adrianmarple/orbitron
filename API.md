@@ -85,8 +85,8 @@ firmware version. The main ones:
 | `rippleWidth` | number | `9` | | `pulses`: width of each expanding ring, 1–50. |
 | `sinDirection` | vector | `"1,0,0"` | | `sin`: the direction the wave travels. Ignored when `sinRadial` is on. |
 | `sinMin` | number | `25` | | `sin`: the trough value; the wave always peaks at 255. Negative values (down to -255) render as black but still shape everything above the trough. |
-| `sinRadial` | bool | `false` | ✓ | `sin`: waves start at the center and move outward instead of travelling along `sinDirection`. |
-| `sinRadialReverse` | bool | `false` | ✓ | `sin`: with `sinRadial` on, move inward instead. |
+| `sinRadial` | bool | `false` | | `sin`: waves start at the center and move outward instead of travelling along `sinDirection`. |
+| `sinRadialReverse` | bool | `false` | | `sin`: with `sinRadial` on, move inward instead. |
 | `sinWaveCycles` | number | `4` | | `linesine`: how many wave cycles fit around the line/ring, 1–10. |
 | `disableBeatMode` | bool | `false` | ✓ | `default`: opt out of beat-reactive brightness, on orbs wired for it (`BEAT_PIN`). |
 | `hourglassStart` | `"HH:MM"` | `"00:00"` | ✓ | `hourglass`: when the daily fill begins. |
