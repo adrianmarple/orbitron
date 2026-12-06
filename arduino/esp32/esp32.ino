@@ -139,6 +139,7 @@ Prefs defaultPrefs = {
 // --- Config ---
 String orbID;
 String relayHost;
+String firmwareUrl;  // FIRMWARE_URL base override for OTA, e.g. a local dev relay; empty = https://<relayHost>
 String pixelsName;
 String orbKey;  // sha256(orbID + masterKey); empty = no auth required
 String timezone;    // raw TIMEZONE from config: either an IANA name or a POSIX TZ string
@@ -1506,11 +1507,15 @@ void handleOrbMessage(JsonDocument& msg) {
   }
 }
 
-void performOTA() {
-  String url = "https://" + relayHost + "/firmware/" + CHIP_TYPE + ".bin?version=" + FIRMWARE_VERSION_NUM;
+// force sends version=-1, which the relay always answers with the binary
+void performOTA(bool force) {
+  String base = firmwareUrl.length() > 0 ? firmwareUrl : "https://" + relayHost;
+  String url = base + "/firmware/" + CHIP_TYPE + ".bin?version=" + (force ? String(-1) : FIRMWARE_VERSION);
   Serial.println("OTA check: " + url);
-  WiFiClientSecure client;
-  client.setInsecure();  // TODO: implement certificate pinning
+  WiFiClient plainClient;
+  WiFiClientSecure secureClient;
+  secureClient.setInsecure();  // TODO: implement certificate pinning
+  WiFiClient& client = base.startsWith("http://") ? plainClient : secureClient;
   wsClient.disconnect();
 
   // Render one final frame with pixel 0 (and its dupe) forced to blue as the
@@ -1568,12 +1573,12 @@ void webSocketEvent(WStype_t type, uint8_t* payload, size_t length) {
       }
       if (msg == "FORCE_UPDATE") {
         Serial.println("FORCE_UPDATE received, starting OTA immediately");
-        performOTA();
+        performOTA(true);
         return;
       }
       if (msg == "HAS_UPDATE") {
         Serial.println("HAS_UPDATE received, CI=" + String(continuousIntegration ? "true" : "false"));
-        if (continuousIntegration) performOTA();
+        if (continuousIntegration) performOTA(false);
         return;
       }
 
@@ -2368,6 +2373,7 @@ void setup() {
     orbID = doc["ORB_ID"].as<String>();
     orbID.trim();
     relayHost = doc["RELAY_HOST"] | "my.lumatron.art";
+    firmwareUrl = doc["FIRMWARE_URL"] | "";
     pixelsName = doc["PIXELS"].as<String>();
     orbKey = doc["ORB_KEY"] | "";
     timezone = doc["TIMEZONE"] | "PST8PDT,M3.2.0,M11.1.0";
@@ -2554,7 +2560,7 @@ void networkTask(void*) {
       Serial.println("2am backup/OTA triggered");
       refreshTimezone();  // before sendBackup, which reschedules off the wall clock
       sendBackup("");  // sendBackup calls computeNextBackupMs() to reschedule
-      performOTA();
+      performOTA(false);
     }
     if (!dontReconnect && WiFi.status() != WL_CONNECTED && now >= nextWifiRetryMs) {
       wifiMulti.run(8000);

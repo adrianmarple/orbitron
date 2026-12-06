@@ -133,6 +133,7 @@ JSON file written directly to the device. Key fields:
 - `ORB_KEY` — `sha256(orbID + masterKey)`; set via admin UI "Set ORB_KEY" button
 - `TIMEZONE` — IANA name (e.g. `"America/Los_Angeles"`), the same form the Pi uses. See "Timezone resolution" below. A raw POSIX TZ string (`"PST8PDT,M3.2.0,M11.1.0"`) is still accepted and used as-is.
 - `CONTINUOUS_INTEGRATION` — if true, polls for server restart then OTAs at 2am
+- `FIRMWARE_URL` — base URL OTA fetches from instead of `https://<RELAY_HOST>`, e.g. `"http://<mac-lan-ip>:1337"` for a local dev relay. Plain `http://` is allowed. See "Local dev OTA" below
 - `BUTTON_PIN` — GPIO number for hardware button; defaults to D9 (GPIO 9/C3, 20/C6, 8/S3); set to `0` to disable
 - `SHORT_PRESS_ACTION` — `"DIM"` (default) or `"CYCLE"`
 - `LONG_PRESS_ACTION` — `"CYCLE"` (default) or `"DIM"`
@@ -162,6 +163,17 @@ JSON file written directly to the device. Key fields:
 - Relay serves per-chip binaries at `https://<relay>/firmware/<chip>.bin` (e.g. `esp32c3.bin`, `esp32c6.bin`, `esp32s3.bin`)
 - Device detects its chip type at compile time via IDF macros (`CONFIG_IDF_TARGET_ESP32C6` etc.) and fetches the matching binary
 - Device checks for updates at 2am daily; if `CONTINUOUS_INTEGRATION: true`, also polls after receiving `GIT_HAS_UPDATE` from relay
+- The admin "Update Firmware" button (`FORCE_UPDATE`) requests `version=-1`, so it always downloads and reinstalls, even at the same version. `HAS_UPDATE` and the 2am check stay version-gated.
+- `bash scripts/arduino_build.sh` accepts a full URL as the server (`http://localhost:1337`), and `CHIPS="esp32s3"` limits the build to the listed chips.
+
+#### Local dev OTA (no USB)
+For a piece that can't be plugged in, such as an installed staff:
+1. One time: set `FIRMWARE_URL: "http://<mac-lan-ip>:1337"` in the piece's config. The piece keeps using its normal relay for everything else.
+2. Each iteration:
+   - Run the local relay (`sudo node server.js`).
+   - Run `CHIPS=<chip> bash scripts/arduino_build.sh http://localhost:1337`.
+   - Press "Update Firmware" for the piece in the admin of whichever relay it is connected to.
+3. Dev builds keep the release version number (commits touching `arduino/esp32/`), so the next real release replaces them. Remove `FIRMWARE_URL` when done; while it is set, the 2am check also fetches from the Mac.
 
 ### Web flasher (`flasher/`)
 

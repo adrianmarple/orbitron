@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Build Arduino firmware locally for all supported chips and upload to relay server.
-# Usage: bash scripts/arduino_build.sh [server-host]
-#   server-host defaults to BRANCH_TO_HOST lookup on current git branch
+# Usage: [CHIPS=esp32s3] bash scripts/arduino_build.sh [server-host]
+#   server-host defaults to BRANCH_TO_HOST lookup on current git branch; a value with a
+#   scheme is used as-is, e.g. http://localhost:1337 for a local dev relay
+#   CHIPS limits the build to the listed chips (space separated)
 
 set -e
 cd "$(dirname "$0")/.."
@@ -14,6 +16,9 @@ if [ -z "$SERVER" ]; then
     *)       SERVER="my.lumatron.art" ;;
   esac
 fi
+
+SERVER_URL="$SERVER"
+[[ "$SERVER" == *://* ]] || SERVER_URL="https://$SERVER"
 
 MASTERKEY=$(cat masterkey.txt 2>/dev/null || echo "")
 if [ -z "$MASTERKEY" ]; then
@@ -41,7 +46,7 @@ upload_bin() {
   local chip="$2"
   local label="$3"
   local part="${4:-}"
-  local url="https://$SERVER/firmware/upload?chip=$chip&version=$VERSION&key=$KEY"
+  local url="$SERVER_URL/firmware/upload?chip=$chip&version=$VERSION&key=$KEY"
   if [ -n "$part" ]; then
     url="$url&part=$part"
   fi
@@ -77,12 +82,13 @@ upload_bin() {
   fi
 }
 
-CHIPS=("esp32s3" "esp32c6" "esp32c3")
+ALL_CHIPS=("esp32s3" "esp32c6" "esp32c3")
 FQBNS=("esp32:esp32:esp32s3:PartitionScheme=custom,CDCOnBoot=cdc,PSRAM=opi" "esp32:esp32:esp32c6:PartitionScheme=custom,CDCOnBoot=cdc" "esp32:esp32:esp32c3:PartitionScheme=custom,CDCOnBoot=cdc")
 
-for i in "${!CHIPS[@]}"; do
-  CHIP="${CHIPS[$i]}"
+for i in "${!ALL_CHIPS[@]}"; do
+  CHIP="${ALL_CHIPS[$i]}"
   FQBN="${FQBNS[$i]}"
+  [[ " ${CHIPS:-$CHIP} " == *" $CHIP "* ]] || continue
   CHIP_BUILD_DIR="$BUILD_DIR/$CHIP"
   mkdir -p "$CHIP_BUILD_DIR"
 
